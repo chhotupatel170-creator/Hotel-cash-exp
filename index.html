@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paradise Hotel - Advanced Expense System</title>
+    <!-- Libraries for Chart, PDF and Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --success: #28a745;
+            --danger: #d93025;
+            --warning: #fbbc04;
+            --dark: #3c4043;
+            --bg: #f1f3f4;
+        }
+
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: var(--bg); margin: 0; padding: 20px; color: var(--dark); }
+        #loginOverlay { position: fixed; top:0; left:0; width:100%; height:100%; background: #1a73e8; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 1000; color: white; }
+        .container { max-width: 1200px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); display: none; }
+        
+        h2 { text-align: center; color: var(--primary); margin-bottom: 25px; text-transform: uppercase; letter-spacing: 1px; }
+
+        .card { background: #fff; border: 1px solid #dadce0; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .card-title { font-weight: bold; margin-bottom: 15px; color: var(--primary); display: block; border-left: 4px solid var(--primary); padding-left: 10px; }
+
+        .grid-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; align-items: end; }
+        label { font-size: 12px; font-weight: 600; margin-bottom: 5px; display: block; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ced4da; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
+        
+        .btn { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-add { background: var(--success); color: white; height: 40px; }
+        .btn-update { background: var(--warning); color: #000; height: 40px; display: none; }
+        .btn-group { background: #6c757d; color: white; }
+        .btn-excel { background: #1d6f42; color: white; }
+        .btn-pdf { background: #e74c3c; color: white; }
+        .btn-print { background: #17a2b8; color: white; }
+        .btn-clear { background: var(--danger); color: white; font-size: 11px; margin-top: 10px; }
+        
+        .btn-edit { background: var(--warning); color: black; padding: 4px 8px; font-size: 11px; margin-right: 5px; }
+        .btn-del { background: var(--danger); color: white; padding: 4px 8px; font-size: 11px; }
+
+        .chart-container { max-width: 400px; margin: 20px auto; }
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        th, td { border: 1px solid #dee2e6; padding: 12px; text-align: left; }
+        th { background: #f8f9fa; font-weight: 600; color: #5f6368; }
+        .total-row { background: #eee !important; font-size: 18px; font-weight: bold; color: var(--primary); }
+        .badge { padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; background: #e9ecef; }
+
+        @media print {
+            .no-print, .action-cols { display: none !important; }
+            .container { display: block !important; box-shadow: none; border: none; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Password Screen -->
+<div id="loginOverlay">
+    <h1>Paradise Hotel Expense</h1>
+    <p>Please enter password to access Dashboard</p>
+    <input type="password" id="passInput" placeholder="Password..." style="width: 250px; margin-bottom: 10px;">
+    <button class="btn btn-print" onclick="checkLogin()">Unlock Dashboard</button>
+</div>
+
+<div class="container" id="mainDashboard">
+    <h2 class="no-print">Paradise Hotel Expense Dashboard</h2>
+
+    <!-- Group Management -->
+    <div class="card no-print">
+        <span class="card-title">Setup: नए खर्च का ग्रुप जोड़ें</span>
+        <div style="display: flex; gap: 10px;">
+            <input type="text" id="newGroupName" placeholder="उदा. Dairy, Staff, Vegetables">
+            <button class="btn btn-group" onclick="createNewGroup()">+ Add Group</button>
+        </div>
+    </div>
+
+    <!-- Entry Form -->
+    <div class="card no-print">
+        <span class="card-title" id="formTitle">Daily Entry (खर्चा दर्ज करें)</span>
+        <input type="hidden" id="editId">
+        <div class="grid-inputs">
+            <div><label>तारीख</label><input type="date" id="entryDate"></div>
+            <div><label>ग्रुप चुनें</label><select id="entryGroup"></select></div>
+            <div><label>आइटम / काम</label><input type="text" id="entryItem"></div>
+            <div><label>किसको दिया</label><input type="text" id="entryPaidTo"></div>
+            <div><label>रकम</label><input type="number" id="entryAmount"></div>
+            <div><label>टिप्पणी</label><input type="text" id="entryRemark"></div>
+            <button id="saveBtn" class="btn btn-add" onclick="saveEntry()">Save Data</button>
+            <button id="updateBtn" class="btn btn-update" onclick="updateEntry()">Update Entry</button>
+        </div>
+    </div>
+
+    <!-- Reports and Filters -->
+    <div class="card no-print" style="background: #e8f0fe;">
+        <span class="card-title">Smart Search & Export</span>
+        <div class="grid-inputs">
+            <input type="date" id="filterFrom">
+            <input type="date" id="filterTo">
+            <select id="filterGroup" onchange="applyFilters()"></select>
+            <input type="text" id="filterText" onkeyup="applyFilters()" placeholder="Search...">
+            <div style="display: flex; gap: 5px; grid-column: span 2;">
+                <button class="btn btn-excel" onclick="exportToExcel()">Excel</button>
+                <button class="btn btn-pdf" onclick="exportToPDF()">PDF</button>
+                <button class="btn btn-print" onclick="window.print()">Print</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pie Chart Section -->
+    <div class="card no-print">
+        <span class="card-title">Expense Summary (By Group)</span>
+        <div class="chart-container">
+            <canvas id="expenseChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Data Table -->
+    <div class="table-container">
+        <table id="mainTable">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Group</th>
+                    <th>Item/Task</th>
+                    <th>Paid To</th>
+                    <th>Amount</th>
+                    <th>Remark</th>
+                    <th class="action-cols no-print">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="reportRows"></tbody>
+            <tfoot>
+                <tr class="total-row">
+                    <td colspan="4" style="text-align: right;">GRAND TOTAL:</td>
+                    <td id="totalAmountDisplay" colspan="3">₹ 0</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <button class="btn btn-clear no-print" onclick="clearDatabase()">Clear All Data Permanently</button>
+</div>
+
+<script>
+    let hotelEntries = JSON.parse(localStorage.getItem('paradise_data')) || [];
+    let hotelGroups = JSON.parse(localStorage.getItem('paradise_groups')) || ["General", "Kitchen", "Staff Salary", "Maintenance", "Fuel/Gas"];
+    let myChart = null;
+
+    function checkLogin() {
+        const pass = document.getElementById('passInput').value;
+        if(pass === "Paradise") {
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('mainDashboard').style.display = 'block';
+            initApp();
+        } else {
+            alert("Wrong Password!");
+        }
+    }
+
+    function initApp() {
+        document.getElementById('entryDate').valueAsDate = new Date();
+        refreshUI();
+    }
+
+    function createNewGroup() {
+        const gName = document.getElementById('newGroupName').value.trim();
+        if(gName && !hotelGroups.includes(gName)) {
+            hotelGroups.push(gName);
+            localStorage.setItem('paradise_groups', JSON.stringify(hotelGroups));
+            document.getElementById('newGroupName').value = "";
+            refreshUI();
+        }
+    }
+
+    function refreshUI() {
+        const eSelect = document.getElementById('entryGroup');
+        const fSelect = document.getElementById('filterGroup');
+        const optionsHTML = hotelGroups.map(g => `<option value="${g}">${g}</option>`).join('');
+        eSelect.innerHTML = optionsHTML;
+        fSelect.innerHTML = '<option value="All">All Groups (सब)</option>' + optionsHTML;
+        applyFilters();
+    }
+
+    function saveEntry() {
+        const entry = {
+            id: Date.now(),
+            date: document.getElementById('entryDate').value,
+            group: document.getElementById('entryGroup').value,
+            item: document.getElementById('entryItem').value,
+            paidTo: document.getElementById('entryPaidTo').value,
+            amount: parseFloat(document.getElementById('entryAmount').value),
+            remark: document.getElementById('entryRemark').value
+        };
+        if(!entry.date || !entry.item || isNaN(entry.amount)) return alert("Fill all fields!");
+        hotelEntries.push(entry);
+        localStorage.setItem('paradise_data', JSON.stringify(hotelEntries));
+        resetForm();
+        applyFilters();
+    }
+
+    function applyFilters() {
+        const from = document.getElementById('filterFrom').value;
+        const to = document.getElementById('filterTo').value;
+        const grp = document.getElementById('filterGroup').value;
+        const txt = document.getElementById('filterText').value.toLowerCase();
+
+        let filtered = hotelEntries.filter(row => {
+            const dMatch = (!from || row.date >= from) && (!to || row.date <= to);
+            const gMatch = (grp === "All" || row.group === grp);
+            const sMatch = (row.item.toLowerCase().includes(txt) || row.paidTo.toLowerCase().includes(txt));
+            return dMatch && gMatch && sMatch;
+        });
+
+        filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
+        renderTable(filtered);
+        updateChart(filtered);
+    }
+
+    function renderTable(data) {
+        const body = document.getElementById('reportRows');
+        body.innerHTML = "";
+        let total = 0;
+        data.forEach(row => {
+            total += row.amount;
+            body.innerHTML += `
+                <tr>
+                    <td>${new Date(row.date).toLocaleDateString('en-GB')}</td>
+                    <td><span class="badge">${row.group}</span></td>
+                    <td>${row.item}</td>
+                    <td><b>${row.paidTo}</b></td>
+                    <td>₹ ${row.amount.toLocaleString('en-IN')}</td>
+                    <td>${row.remark || '-'}</td>
+                    <td class="action-cols no-print">
+                        <button class="btn btn-edit" onclick="editEntry(${row.id})">Edit</button>
+                        <button class="btn btn-del" onclick="deleteEntry(${row.id})">Del</button>
+                    </td>
+                </tr>
+            `;
+        });
+        document.getElementById('totalAmountDisplay').innerText = "₹ " + total.toLocaleString('en-IN');
+    }
+
+    // Chart logic
+    function updateChart(data) {
+        const ctx = document.getElementById('expenseChart').getContext('2d');
+        const summary = {};
+        data.forEach(d => summary[d.group] = (summary[d.group] || 0) + d.amount);
+
+        if(myChart) myChart.destroy();
+        myChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: Object.keys(summary),
+                datasets: [{
+                    data: Object.values(summary),
+                    backgroundColor: ['#1a73e8', '#28a745', '#fbbc04', '#d93025', '#6c757d', '#17a2b8']
+                }]
+            }
+        });
+    }
+
+    // Export Excel
+    function exportToExcel() {
+        const ws = XLSX.utils.json_to_sheet(hotelEntries);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Expenses");
+        XLSX.writeFile(wb, "Paradise_Hotel_Expenses.xlsx");
+    }
+
+    // Export PDF
+    function exportToPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.text("Paradise Hotel Expense Report", 14, 15);
+        doc.autoTable({ html: '#mainTable', startY: 20 });
+        doc.save("Paradise_Report.pdf");
+    }
+
+    function deleteEntry(id) {
+        if(confirm("Delete this entry?")) {
+            hotelEntries = hotelEntries.filter(e => e.id !== id);
+            localStorage.setItem('paradise_data', JSON.stringify(hotelEntries));
+            applyFilters();
+        }
+    }
+
+    function editEntry(id) {
+        const item = hotelEntries.find(e => e.id === id);
+        if(!item) return;
+        document.getElementById('editId').value = item.id;
+        document.getElementById('entryDate').value = item.date;
+        document.getElementById('entryGroup').value = item.group;
+        document.getElementById('entryItem').value = item.item;
+        document.getElementById('entryPaidTo').value = item.paidTo;
+        document.getElementById('entryAmount').value = item.amount;
+        document.getElementById('entryRemark').value = item.remark;
+        document.getElementById('saveBtn').style.display = 'none';
+        document.getElementById('updateBtn').style.display = 'block';
+        window.scrollTo(0,0);
+    }
+
+    function updateEntry() {
+        const id = parseInt(document.getElementById('editId').value);
+        const idx = hotelEntries.findIndex(e => e.id === id);
+        if(idx !== -1) {
+            hotelEntries[idx] = {
+                id: id,
+                date: document.getElementById('entryDate').value,
+                group: document.getElementById('entryGroup').value,
+                item: document.getElementById('entryItem').value,
+                paidTo: document.getElementById('entryPaidTo').value,
+                amount: parseFloat(document.getElementById('entryAmount').value),
+                remark: document.getElementById('entryRemark').value
+            };
+            localStorage.setItem('paradise_data', JSON.stringify(hotelEntries));
+            resetForm();
+            applyFilters();
+        }
+    }
+
+    function resetForm() {
+        document.getElementById('saveBtn').style.display = 'block';
+        document.getElementById('updateBtn').style.display = 'none';
+        document.getElementById('entryItem').value = "";
+        document.getElementById('entryPaidTo').value = "";
+        document.getElementById('entryAmount').value = "";
+        document.getElementById('entryRemark').value = "";
+    }
+
+    function clearDatabase() {
+        const pass = prompt("DANGER: Enter password to clear all data:");
+        if(pass === "Paradise") {
+            if(confirm("Are you 100% sure? This cannot be undone.")) {
+                hotelEntries = [];
+                localStorage.setItem('paradise_data', JSON.stringify(hotelEntries));
+                applyFilters();
+            }
+        } else {
+            alert("Wrong password! Data is safe.");
+        }
+    }
+</script>
+</body>
+</html>
